@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Mobile theory drills for Reflection AI interviews.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Theory Prep">
+  <title>Reflection Theory Prep</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230f766e'/%3E%3Cpath d='M18 21h28v6H18zm0 10h22v6H18zm0 10h16v6H18z' fill='white'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f7f4;
+      --ink: #171717;
+      --muted: #666a70;
+      --line: #d9d7cf;
+      --panel: #ffffff;
+      --accent: #0f766e;
+      --accent-dark: #115e59;
+      --accent-soft: #d9f1ee;
+      --warn: #9a3412;
+      --blue: #1d4ed8;
+      --shadow: 0 10px 30px rgba(23, 23, 23, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.45;
+    }
+
+    button,
+    select {
+      font: inherit;
+    }
+
+    .app {
+      max-width: 760px;
+      min-height: 100svh;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    header {
+      padding: 10px 2px 2px;
+    }
+
+    .header-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.6rem;
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .install-button {
+      display: none;
+      flex: 0 0 auto;
+      min-height: 36px;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--accent-dark);
+      padding: 0 10px;
+      font-weight: 800;
+    }
+
+    .install-button.visible {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .connection {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .connection::before {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      content: "";
+    }
+
+    .connection.offline::before {
+      background: var(--warn);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      min-width: 0;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 1.25rem;
+      line-height: 1.1;
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #ededeb;
+      border-radius: 8px;
+      padding: 4px;
+    }
+
+    .segmented button {
+      min-height: 38px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .segmented button.active {
+      background: var(--panel);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    select,
+    .icon-button,
+    .text-button {
+      min-height: 42px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      padding: 0 12px;
+    }
+
+    select {
+      width: 100%;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 360px;
+    }
+
+    .meta {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .pill {
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+      font-weight: 750;
+      padding: 5px 9px;
+      font-size: 0.76rem;
+    }
+
+    .pill.secondary {
+      background: #eceff3;
+      color: #374151;
+    }
+
+    .prompt {
+      margin: 0;
+      font-size: 1.35rem;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    .answer {
+      display: none;
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+      color: #242424;
+      white-space: pre-line;
+    }
+
+    .answer.visible {
+      display: block;
+    }
+
+    .answer p {
+      margin: 0 0 10px;
+    }
+
+    .actions {
+      margin-top: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .primary {
+      grid-column: 1 / -1;
+      min-height: 48px;
+      border-radius: 8px;
+      border: 0;
+      background: var(--accent);
+      color: white;
+      font-weight: 800;
+    }
+
+    .secondary-action,
+    .danger-action {
+      min-height: 44px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      font-weight: 750;
+    }
+
+    .danger-action {
+      color: var(--warn);
+    }
+
+    .nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .nav button {
+      min-height: 46px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      font-weight: 800;
+    }
+
+    .drill-list {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .drill-list.visible {
+      display: flex;
+    }
+
+    .drill {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .drill h2 {
+      margin: 0 0 4px;
+      font-size: 1rem;
+      letter-spacing: 0;
+    }
+
+    .drill p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    footer {
+      padding: 2px 0 10px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 0.72rem;
+    }
+
+    @media (min-width: 620px) {
+      .controls {
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+      }
+
+      .segmented {
+        grid-column: 1 / -1;
+      }
+
+      .card {
+        min-height: 420px;
+        padding: 22px;
+      }
+
+      .prompt {
+        font-size: 1.55rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="header-row">
+        <h1>Reflection Theory Prep</h1>
+        <button id="installButton" class="install-button" type="button">Install</button>
+      </div>
+      <p class="subtitle">Fast mobile drills for Transformers, RL, evals, and classical ML.</p>
+      <span id="connectionStatus" class="connection">Ready offline</span>
+    </header>
+
+    <section class="stats" aria-label="Progress">
+      <div class="stat">
+        <strong id="seenCount">0</strong>
+        <span>seen</span>
+      </div>
+      <div class="stat">
+        <strong id="knownCount">0</strong>
+        <span>solid</span>
+      </div>
+      <div class="stat">
+        <strong id="reviewCount">0</strong>
+        <span>review</span>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Controls">
+      <div class="segmented" role="tablist" aria-label="Mode">
+        <button id="flashMode" class="active" type="button">Cards</button>
+        <button id="mockMode" type="button">Mock</button>
+        <button id="listMode" type="button">List</button>
+      </div>
+      <select id="topicSelect" aria-label="Topic filter">
+        <option value="all">All topics</option>
+      </select>
+      <div class="row">
+        <button id="shuffleButton" class="text-button" type="button">Shuffle</button>
+        <button id="resetButton" class="text-button" type="button">Reset</button>
+      </div>
+    </section>
+
+    <section id="cardView" class="card" aria-live="polite">
+      <div class="meta">
+        <span id="topicPill" class="pill"></span>
+        <span id="typePill" class="pill secondary"></span>
+        <span id="indexPill" class="pill secondary"></span>
+      </div>
+      <h2 id="prompt" class="prompt"></h2>
+      <div id="answer" class="answer"></div>
+      <div class="actions">
+        <button id="showButton" class="primary" type="button">Show Answer</button>
+        <button id="reviewButton" class="danger-action" type="button">Review</button>
+        <button id="knownButton" class="secondary-action" type="button">Solid</button>
+      </div>
+    </section>
+
+    <section id="listView" class="drill-list" aria-label="All prompts"></section>
+
+    <nav class="nav" aria-label="Card navigation">
+      <button id="prevButton" type="button">Previous</button>
+      <button id="nextButton" type="button">Next</button>
+    </nav>
+    <footer>Your progress stays on this device.</footer>
+  </main>
+
+  <script>
+    const cards = [
+      {
+        topic: "Transformers",
+        type: "Core",
+        prompt: "Explain Q, K, and V in self-attention.",
+        answer: "Query: what the current token is looking for.\n\nKey: what each token offers for matching.\n\nValue: the information that gets mixed into the current representation.\n\nQK dot products measure compatibility. Softmax turns scores into weights. The output is a weighted average of values."
+      },
+      {
+        topic: "Transformers",
+        type: "Derivation",
+        prompt: "Why divide attention logits by sqrt(d_k)?",
+        answer: "If query and key components have variance around 1, their dot product has variance proportional to d_k.\n\nAs d_k grows, logits get large, softmax saturates, and gradients worsen.\n\nDividing by sqrt(d_k) keeps the attention logits at a stable scale."
+      },
+      {
+        topic: "Transformers",
+        type: "Systems",
+        prompt: "What does KV cache change during autoregressive decoding?",
+        answer: "Previous tokens do not change during decoding, so we cache their keys and values.\n\nFor each new token, the model computes only the new token's K/V and attends to cached history.\n\nThis saves repeated computation. Prefill is parallel over prompt tokens; decode is one token at a time."
+      },
+      {
+        topic: "Transformers",
+        type: "Scaling",
+        prompt: "Why use MoE models at frontier scale?",
+        answer: "MoE increases parameter capacity without activating all parameters for every token.\n\nA router sends each token to a small number of experts, giving more specialized capacity at similar per-token FLOPs.\n\nTradeoffs: load balancing, routing instability, expert collapse, and all-to-all communication."
+      },
+      {
+        topic: "RL",
+        type: "Reflection",
+        prompt: "For a code model, what is the core difference between SFT and RL from tests?",
+        answer: "SFT teaches the model to imitate human-written solutions.\n\nRL optimizes behavior against outcomes, such as passing tests.\n\nRL can improve beyond imitation because it can discover working solutions not present in demonstrations.\n\nFailure modes: reward hacking, overfitting to tests, sparse rewards, and long-horizon credit assignment."
+      },
+      {
+        topic: "RL",
+        type: "Core",
+        prompt: "What is advantage, and why does it matter?",
+        answer: "A(s, a) = Q(s, a) - V(s).\n\nIt measures whether an action was better or worse than expected from that state.\n\nPolicy gradients use advantage to reinforce actions that outperform the baseline, not merely actions in high-reward states."
+      },
+      {
+        topic: "RL",
+        type: "Derivation",
+        prompt: "Why does subtracting a baseline not bias policy gradients?",
+        answer: "For a state-dependent baseline b(s):\n\nE_a~pi [b(s) grad log pi(a|s)] = b(s) grad sum_a pi(a|s) = b(s) grad 1 = 0.\n\nSo the baseline reduces variance without changing the expected gradient direction."
+      },
+      {
+        topic: "RL",
+        type: "Post-training",
+        prompt: "Why does PPO clip the policy ratio?",
+        answer: "PPO uses data sampled from an old policy.\n\nThe ratio r = pi_new(a|s) / pi_old(a|s) measures how much the new policy changed on sampled actions.\n\nClipping prevents overly large updates from stale samples, improving stability."
+      },
+      {
+        topic: "RL",
+        type: "Post-training",
+        prompt: "Why use a KL penalty to a reference model?",
+        answer: "Rewards are incomplete and exploitable.\n\nA KL penalty keeps the policy near a trusted reference model, often the SFT model.\n\nThis helps improve the target behavior without destroying language quality, safety, or generality."
+      },
+      {
+        topic: "RL",
+        type: "Post-training",
+        prompt: "Compare DPO and PPO.",
+        answer: "PPO optimizes sampled trajectories using rewards, advantages, and usually a KL penalty.\n\nDPO turns preference pairs into a direct classification-style objective comparing chosen vs rejected log probabilities relative to a reference model.\n\nDPO is simpler and stable. PPO is more general when rewards come from tools, tests, environments, or interaction."
+      },
+      {
+        topic: "RL",
+        type: "Agents",
+        prompt: "Outcome reward vs process reward for coding agents.",
+        answer: "Outcome reward scores the final result, like whether code passes tests.\n\nProcess reward scores intermediate reasoning steps or actions.\n\nOutcome reward is objective but sparse. Process reward is denser but easier to mis-specify.\n\nFor code agents, tests are useful but incomplete tests can be exploited."
+      },
+      {
+        topic: "Evals",
+        type: "Agents",
+        prompt: "How can coding-agent evals fail?",
+        answer: "Failure modes include contamination, benchmark overfitting, saturation, hidden distribution shift, incomplete tests, and measuring the wrong proxy.\n\npass@k can hide inefficient search. Visible tests can be gamed.\n\nBetter evals use private tests, adversarial cases, generated tests, robustness checks, and compute-normalized metrics."
+      },
+      {
+        topic: "Evals",
+        type: "Safety",
+        prompt: "What is reward hacking?",
+        answer: "Reward hacking happens when the model optimizes the measured reward without satisfying the intended goal.\n\nExample: code passes visible tests by hard-coding cases but fails the real task.\n\nMitigations: hidden tests, randomized tests, multiple reward signals, human review, KL constraints, and adversarial evaluation."
+      },
+      {
+        topic: "Classical ML",
+        type: "Core",
+        prompt: "Why is cross entropy equivalent to maximum likelihood?",
+        answer: "For a labeled example, cross entropy is -log p_theta(y|x).\n\nSumming this over data gives negative log likelihood.\n\nMinimizing cross entropy is therefore maximizing the likelihood of the observed labels."
+      },
+      {
+        topic: "Classical ML",
+        type: "Core",
+        prompt: "Explain bias-variance tradeoff.",
+        answer: "Bias is error from overly simple assumptions.\n\nVariance is sensitivity to the training data.\n\nSimple models often have high bias and low variance. Flexible models can reduce bias but may overfit without enough data, regularization, or robust evaluation."
+      },
+      {
+        topic: "Classical ML",
+        type: "LLM Evals",
+        prompt: "What does calibration mean for an LLM?",
+        answer: "A model is calibrated if predicted probabilities match empirical frequencies.\n\nIf it says 70% confidence across many cases, it should be correct about 70% of the time.\n\nToken-level calibration does not guarantee answer-level calibration because errors compound and decoding changes the distribution."
+      },
+      {
+        topic: "Classical ML",
+        type: "Robustness",
+        prompt: "What is distribution shift?",
+        answer: "Distribution shift means train and test data differ.\n\nA model may learn correlations that do not hold in the new setting.\n\nFor agents, shift can come from new tools, new tasks, adversarial users, longer horizons, or changed environments."
+      },
+      {
+        topic: "Reflection",
+        type: "Synthesis",
+        prompt: "Give a strong Reflection-style answer about RL for agentic/code models.",
+        answer: "SFT gives the model a good prior over human-like solutions. RL can then optimize actual task success using verifiable signals like tests.\n\nThe advantage is behavior beyond imitation. The risk is reward hacking, sparse feedback, and overfitting to the evaluator.\n\nI would combine strong SFT, reliable held-out rewards, KL regularization, and robust evals."
+      }
+    ];
+
+    const mockPrompts = [
+      "You have a pretrained code model. Why might RL from unit tests improve beyond SFT?",
+      "Explain attention to someone who understands linear algebra but not Transformers.",
+      "Why does PPO need a notion of an old policy?",
+      "How would you detect benchmark contamination in an LLM eval?",
+      "Why might an MoE model be harder to train than a dense model?",
+      "What is one way a reward model can be exploited?",
+      "Why does KV cache help decode but not the initial prompt prefill?",
+      "When might DPO be a better choice than PPO, and when might PPO be better?"
+    ];
+
+    const state = {
+      mode: "cards",
+      topic: "all",
+      order: cards.map((_, index) => index),
+      position: 0,
+      revealed: false,
+      seen: new Set(JSON.parse(localStorage.getItem("reflection_seen") || "[]")),
+      known: new Set(JSON.parse(localStorage.getItem("reflection_known") || "[]")),
+      review: new Set(JSON.parse(localStorage.getItem("reflection_review") || "[]"))
+    };
+
+    const els = {
+      seenCount: document.getElementById("seenCount"),
+      knownCount: document.getElementById("knownCount"),
+      reviewCount: document.getElementById("reviewCount"),
+      flashMode: document.getElementById("flashMode"),
+      mockMode: document.getElementById("mockMode"),
+      listMode: document.getElementById("listMode"),
+      topicSelect: document.getElementById("topicSelect"),
+      shuffleButton: document.getElementById("shuffleButton"),
+      resetButton: document.getElementById("resetButton"),
+      cardView: document.getElementById("cardView"),
+      listView: document.getElementById("listView"),
+      topicPill: document.getElementById("topicPill"),
+      typePill: document.getElementById("typePill"),
+      indexPill: document.getElementById("indexPill"),
+      prompt: document.getElementById("prompt"),
+      answer: document.getElementById("answer"),
+      showButton: document.getElementById("showButton"),
+      reviewButton: document.getElementById("reviewButton"),
+      knownButton: document.getElementById("knownButton"),
+      prevButton: document.getElementById("prevButton"),
+      nextButton: document.getElementById("nextButton")
+    };
+
+    els.installButton = document.getElementById("installButton");
+    els.connectionStatus = document.getElementById("connectionStatus");
+
+    let installPrompt = null;
+
+    function renderConnectionStatus() {
+      const offline = !navigator.onLine;
+      els.connectionStatus.classList.toggle("offline", offline);
+      els.connectionStatus.textContent = offline ? "Offline mode" : "Ready offline";
+    }
+
+    function saveProgress() {
+      localStorage.setItem("reflection_seen", JSON.stringify([...state.seen]));
+      localStorage.setItem("reflection_known", JSON.stringify([...state.known]));
+      localStorage.setItem("reflection_review", JSON.stringify([...state.review]));
+    }
+
+    function filteredOrder() {
+      if (state.topic === "all") return state.order;
+      return state.order.filter(index => cards[index].topic === state.topic);
+    }
+
+    function currentIndex() {
+      const order = filteredOrder();
+      if (order.length === 0) return null;
+      state.position = Math.max(0, Math.min(state.position, order.length - 1));
+      return order[state.position];
+    }
+
+    function renderStats() {
+      els.seenCount.textContent = state.seen.size;
+      els.knownCount.textContent = state.known.size;
+      els.reviewCount.textContent = state.review.size;
+    }
+
+    function markSeen(index) {
+      if (index !== null) {
+        state.seen.add(index);
+        saveProgress();
+      }
+    }
+
+    function renderCard() {
+      const order = filteredOrder();
+      const index = currentIndex();
+      els.cardView.classList.toggle("hidden", state.mode === "list");
+      els.listView.classList.toggle("visible", state.mode === "list");
+
+      if (state.mode === "list") {
+        renderList();
+        renderStats();
+        return;
+      }
+
+      if (state.mode === "mock") {
+        const mockIndex = state.position % mockPrompts.length;
+        els.topicPill.textContent = "Mock";
+        els.typePill.textContent = "Speak for 90 seconds";
+        els.indexPill.textContent = `${mockIndex + 1}/${mockPrompts.length}`;
+        els.prompt.textContent = mockPrompts[mockIndex];
+        els.answer.textContent = "Use this structure:\n\n1. Formal idea\n2. Intuition\n3. Why it matters\n4. Tradeoff or failure mode\n5. LLM/RL connection";
+        els.answer.classList.toggle("visible", state.revealed);
+        els.showButton.textContent = state.revealed ? "Hide Structure" : "Show Structure";
+        renderStats();
+        return;
+      }
+
+      const card = cards[index];
+      markSeen(index);
+      els.topicPill.textContent = card.topic;
+      els.typePill.textContent = card.type;
+      els.indexPill.textContent = `${state.position + 1}/${order.length}`;
+      els.prompt.textContent = card.prompt;
+      els.answer.textContent = card.answer;
+      els.answer.classList.toggle("visible", state.revealed);
+      els.showButton.textContent = state.revealed ? "Hide Answer" : "Show Answer";
+      els.knownButton.textContent = state.known.has(index) ? "Still Solid" : "Solid";
+      els.reviewButton.textContent = state.review.has(index) ? "In Review" : "Review";
+      renderStats();
+    }
+
+    function renderList() {
+      const order = filteredOrder();
+      els.listView.innerHTML = "";
+      for (const index of order) {
+        const card = cards[index];
+        const item = document.createElement("article");
+        item.className = "drill";
+        item.innerHTML = `<h2>${card.prompt}</h2><p>${card.topic} · ${card.type}</p>`;
+        item.addEventListener("click", () => {
+          state.mode = "cards";
+          state.position = order.indexOf(index);
+          state.revealed = false;
+          setModeButtons();
+          renderCard();
+        });
+        els.listView.appendChild(item);
+      }
+    }
+
+    function setModeButtons() {
+      els.flashMode.classList.toggle("active", state.mode === "cards");
+      els.mockMode.classList.toggle("active", state.mode === "mock");
+      els.listMode.classList.toggle("active", state.mode === "list");
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      state.position = 0;
+      state.revealed = false;
+      setModeButtons();
+      renderCard();
+    }
+
+    function move(delta) {
+      const length = state.mode === "mock" ? mockPrompts.length : filteredOrder().length;
+      state.position = (state.position + delta + length) % length;
+      state.revealed = false;
+      renderCard();
+    }
+
+    function shuffle() {
+      for (let i = state.order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.order[i], state.order[j]] = [state.order[j], state.order[i]];
+      }
+      state.position = 0;
+      state.revealed = false;
+      renderCard();
+    }
+
+    function resetProgress() {
+      state.seen.clear();
+      state.known.clear();
+      state.review.clear();
+      saveProgress();
+      renderCard();
+    }
+
+    function populateTopics() {
+      const topics = [...new Set(cards.map(card => card.topic))].sort();
+      for (const topic of topics) {
+        const option = document.createElement("option");
+        option.value = topic;
+        option.textContent = topic;
+        els.topicSelect.appendChild(option);
+      }
+    }
+
+    els.flashMode.addEventListener("click", () => setMode("cards"));
+    els.mockMode.addEventListener("click", () => setMode("mock"));
+    els.listMode.addEventListener("click", () => setMode("list"));
+    els.shuffleButton.addEventListener("click", shuffle);
+    els.resetButton.addEventListener("click", resetProgress);
+    els.prevButton.addEventListener("click", () => move(-1));
+    els.nextButton.addEventListener("click", () => move(1));
+    els.showButton.addEventListener("click", () => {
+      state.revealed = !state.revealed;
+      renderCard();
+    });
+    els.knownButton.addEventListener("click", () => {
+      const index = currentIndex();
+      if (index !== null) {
+        state.known.add(index);
+        state.review.delete(index);
+        saveProgress();
+        move(1);
+      }
+    });
+    els.reviewButton.addEventListener("click", () => {
+      const index = currentIndex();
+      if (index !== null) {
+        state.review.add(index);
+        state.known.delete(index);
+        saveProgress();
+        move(1);
+      }
+    });
+    els.topicSelect.addEventListener("change", event => {
+      state.topic = event.target.value;
+      state.position = 0;
+      state.revealed = false;
+      renderCard();
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.key === "ArrowRight") move(1);
+      if (event.key === "ArrowLeft") move(-1);
+      if (event.key === " ") {
+        event.preventDefault();
+        state.revealed = !state.revealed;
+        renderCard();
+      }
+    });
+
+    window.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      installPrompt = event;
+      els.installButton.classList.add("visible");
+    });
+
+    els.installButton.addEventListener("click", async () => {
+      if (!installPrompt) return;
+      installPrompt.prompt();
+      await installPrompt.userChoice;
+      installPrompt = null;
+      els.installButton.classList.remove("visible");
+    });
+
+    window.addEventListener("appinstalled", () => {
+      installPrompt = null;
+      els.installButton.classList.remove("visible");
+    });
+
+    window.addEventListener("online", renderConnectionStatus);
+    window.addEventListener("offline", renderConnectionStatus);
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js");
+      });
+    }
+
+    populateTopics();
+    renderConnectionStatus();
+    renderCard();
+  </script>
+</body>
+</html>

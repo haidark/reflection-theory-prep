@@ -1,0 +1,18 @@
+{
+  "name": "Reflection Theory Prep",
+  "short_name": "Theory Prep",
+  "description": "Mobile theory drills for Transformers, reinforcement learning, evals, and classical ML.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f7f4",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
