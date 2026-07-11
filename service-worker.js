@@ -1,4 +1,4 @@
-const CACHE_NAME = "reflection-theory-prep-v7";
+const CACHE_NAME = "reflection-theory-prep-v8";
 const APP_SHELL = [
   "./",
   "./index.html",

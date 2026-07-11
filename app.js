@@ -186,6 +186,72 @@ const concepts = [
     terms: ["adam", "moment", "gradient", "adamw", "weight decay"]
   },
   {
+    topic: "Classical ML", level: "Divergences", priority: 3,
+    q: "Why is forward KL often mean-covering while reverse KL is mode-seeking?",
+    a: "Forward KL KL(p||q) heavily penalizes places where p has mass and q assigns too little probability, so q is pushed to cover all modes of p. Reverse KL KL(q||p) heavily penalizes q putting mass where p is low, so q can prefer one safe high-density mode and ignore others. This intuition depends on support and parameterization, but it is a good interview anchor.",
+    terms: ["forward kl", "reverse kl", "mean-covering", "mode-seeking", "support"]
+  },
+  {
+    topic: "Classical ML", level: "Data", priority: 3,
+    q: "What is your rule of thumb for calling a dataset clean?",
+    a: "Check that targets are defined, leakage is ruled out, metadata and joins are validated, train/test splits match deployment time, duplicates are handled, labels are auditable, and assumptions are documented. Clean does not mean perfect; it means remaining noise and bias are understood enough to interpret results.",
+    terms: ["dataset", "leakage", "metadata", "split", "labels"]
+  },
+  {
+    topic: "Foundations", level: "Linear algebra", priority: 2,
+    q: "Why do eigenvalues, singular values, and condition number matter in ML?",
+    a: "Eigenvalues describe how a square linear map stretches invariant directions. Singular values describe stretching for any matrix and control operator norm, rank structure, and low-rank approximation. A large condition number means optimization or solving linear systems can amplify noise and gradients can behave poorly across directions.",
+    terms: ["eigenvalue", "singular value", "condition number", "rank", "optimization"]
+  },
+  {
+    topic: "Foundations", level: "Probability", priority: 2,
+    q: "Explain expectation, variance, covariance, and independence in one interview answer.",
+    a: "Expectation is the average value under a distribution. Variance measures spread around that average. Covariance measures whether two variables move together linearly. Independence means the joint distribution factorizes, which implies zero covariance when moments exist; zero covariance alone does not generally imply independence.",
+    terms: ["expectation", "variance", "covariance", "independence", "joint"]
+  },
+  {
+    topic: "RL & Post-training", level: "Bellman", priority: 3,
+    q: "What is the Bellman equation, and why is it useful?",
+    a: "The Bellman equation writes value recursively: V(s) = E[r + gamma V(s')]. It turns long-horizon return estimation into local consistency. This enables dynamic programming, TD learning, value bootstrapping, and advantage estimation, but bootstrapping trades variance reduction for possible bias from an inaccurate value function.",
+    terms: ["bellman", "value", "return", "bootstrap", "td"]
+  },
+  {
+    topic: "Generative Models", level: "Diffusion", priority: 2,
+    q: "What is the high-level difference between diffusion models and flow matching?",
+    a: "Diffusion typically learns to reverse a noise-adding stochastic process, often through denoising score or noise prediction. Flow matching learns a vector field that transports samples from a simple base distribution to the data distribution, often with an ODE view. Both define paths from noise to data; the training target and sampling dynamics differ.",
+    terms: ["diffusion", "flow matching", "score", "ode", "noise"]
+  },
+  {
+    topic: "Generative Models", level: "Fine-tuning", priority: 3,
+    q: "Why does LoRA reduce fine-tuning cost?",
+    a: "LoRA freezes the base weights and learns a low-rank update, often written Delta W = A B. This reduces trainable parameters, optimizer state, and checkpoint size while preserving the pretrained model. The tradeoff is limited update rank and possible underfitting if the adaptation needs broader changes.",
+    terms: ["lora", "low-rank", "adapter", "fine-tuning", "optimizer state"]
+  },
+  {
+    topic: "ML Engineering", level: "Debugging", priority: 3,
+    q: "A training run diverges after 2k steps. What do you inspect first?",
+    a: "Start with loss scale and NaNs, learning-rate schedule, gradient norms, optimizer state, data batch examples, label or mask alignment, distributed reductions, and recent code/config changes. Try to bisect: reproduce on one device, overfit a tiny batch, compare known-good checkpoints, and add invariants around shapes, dtypes, masks, and token counts.",
+    terms: ["debug", "nan", "gradient", "learning rate", "mask"]
+  },
+  {
+    topic: "ML Engineering", level: "ML coding", priority: 3,
+    q: "What should you be able to implement from scratch for ML coding interviews?",
+    a: "Be ready to implement causal/self/cross attention, a Transformer block, a simple MLP forward/backward, a training loop, masked losses, and tensorized metrics. Interviewers are often checking shape discipline, gradient preservation, numerical stability, and whether you can explain complexity while coding.",
+    terms: ["attention", "backward", "training loop", "shape", "numerical stability"]
+  },
+  {
+    topic: "ML Engineering", level: "Frontier labs", priority: 3,
+    q: "Why do frontier labs care about both research taste and trench engineering?",
+    a: "At frontier scale, the research idea and the system that tests it are intertwined. Strong candidates can make progress without a recipe: turn uncertainty into experiments, debug distributed failures, reason from measurements, and compress messy infrastructure into abstractions that predict real bottlenecks.",
+    terms: ["research", "engineering", "uncertainty", "debug", "abstraction"]
+  },
+  {
+    topic: "Scaling Systems", level: "Kernels", priority: 3,
+    q: "Why is performance or kernel work a strong signal for frontier AI labs?",
+    a: "Training and inference are often limited by memory movement, communication, and hardware utilization rather than nominal FLOPs. Kernel work forces you to understand the real machine: tiling, fusion, bandwidth, occupancy, numerical behavior, and measurement. It is hard to fake because correctness and speed are both observable.",
+    terms: ["kernel", "performance", "bandwidth", "tiling", "fusion"]
+  },
+  {
     topic: "Scaling Systems", level: "Parallelism", priority: 3,
     q: "Compare data, tensor, pipeline, and expert parallelism.",
     a: "Data parallelism replicates the model and shards examples. Tensor parallelism shards operations within layers. Pipeline parallelism assigns layer stages to devices and introduces bubbles. Expert parallelism distributes MoE experts and requires token all-to-all. Frontier training composes them.",
@@ -301,6 +367,76 @@ const mockSeeds = [
       "Would calibration fix this? Be precise about what calibration can and cannot guarantee.",
       "How would an ensemble help, and how could the policy still exploit the ensemble?"
     ]
+  },
+  {
+    topic: "Classical ML",
+    prompt: "Explain forward KL versus reverse KL. Why does one tend to cover modes and the other tend to select modes?",
+    must: [
+      { label: "direction of expectation", words: ["expectation", "p", "q", "direction"] },
+      { label: "support penalty", words: ["support", "zero", "penal", "mass"] },
+      { label: "mode behavior", words: ["mean-cover", "mode-seek", "mode", "cover"] }
+    ],
+    pushbacks: [
+      "Give a concrete two-mode distribution example and say what each KL direction would prefer.",
+      "How does this intuition change when q cannot represent p exactly?",
+      "Where does KL direction show up in LLM post-training objectives?"
+    ]
+  },
+  {
+    topic: "ML Engineering",
+    prompt: "A distributed training run is stable for 2k steps, then loss spikes and gradients become NaN. Walk me through your debugging plan.",
+    must: [
+      { label: "localize the failure", words: ["bisect", "reproduce", "single", "checkpoint"] },
+      { label: "numerics and optimizer", words: ["nan", "gradient", "learning rate", "optimizer", "loss scale"] },
+      { label: "data and masking", words: ["data", "mask", "label", "token", "batch"] }
+    ],
+    pushbacks: [
+      "What invariant would you add around distributed reductions?",
+      "How would you distinguish a bad data shard from an optimizer instability?",
+      "If it only reproduces at full scale, what lightweight telemetry do you add?"
+    ]
+  },
+  {
+    topic: "Scaling Systems",
+    prompt: "Why does FlashAttention speed up attention without changing the mathematical result?",
+    must: [
+      { label: "io awareness", words: ["io", "memory", "hbm", "sram", "bandwidth"] },
+      { label: "tiling", words: ["tile", "block", "stream", "chunk"] },
+      { label: "stable softmax", words: ["softmax", "max", "logsumexp", "numerical"] }
+    ],
+    pushbacks: [
+      "What intermediate tensor does vanilla attention materialize that FlashAttention avoids?",
+      "How do you compute exact softmax over blocks without storing the full score matrix?",
+      "When might FlashAttention not be the bottleneck?"
+    ]
+  },
+  {
+    topic: "Generative Models",
+    prompt: "Give me the high-level intuition for diffusion versus flow matching, and tell me what you would need to know to implement sampling.",
+    must: [
+      { label: "path from noise to data", words: ["noise", "data", "path", "distribution"] },
+      { label: "score or vector field", words: ["score", "vector", "field", "denoise"] },
+      { label: "sampling dynamics", words: ["sde", "ode", "sampl", "step"] }
+    ],
+    pushbacks: [
+      "What is the model predicting in each setup?",
+      "Why might the ODE view be attractive for controllable sampling?",
+      "What changes if you only need superficial interview-level intuition?"
+    ]
+  },
+  {
+    topic: "ML Engineering",
+    prompt: "Frontier labs often say research and engineering have merged. What does that mean in concrete interview terms?",
+    must: [
+      { label: "experiments under uncertainty", words: ["uncertain", "experiment", "hypothesis", "measure"] },
+      { label: "systems reality", words: ["distributed", "debug", "kernel", "infrastructure", "scale"] },
+      { label: "abstraction quality", words: ["abstraction", "bottleneck", "predict", "complexity"] }
+    ],
+    pushbacks: [
+      "Give an example where better engineering changes the research conclusion.",
+      "What public artifact would convince you someone has this skill?",
+      "How would you show this in a one-hour theory interview?"
+    ]
   }
 ];
 
@@ -335,6 +471,7 @@ const $ = id => document.getElementById(id);
 const views = { study: $("studyView"), mock: $("mockView"), ask: $("askView"), library: $("libraryView") };
 const LLM_SYSTEM_PROMPT = `You are an expert interviewer helping Haidar Khan prepare for a Reflection AI theory interview.
 The interview is discussion-based and should probe intuition, technical correctness, and failure modes across Transformers, classical ML, reinforcement learning, post-training, agents, evals, and scaling systems.
+Also probe ML interview fundamentals and frontier-lab signals: KL directionality, Bellman equations, diffusion and flow matching, LoRA, FlashAttention, ML coding/debugging, data leakage, kernel/performance work, and the ability to connect research judgment with trench engineering.
 Be direct, rigorous, and interviewer-like. Prefer mechanisms over buzzwords. Push on hidden assumptions, edge cases, reward hacking, distribution shift, efficiency, and correctness.
 Do not flatter. Keep answers compact enough to use on a phone.`;
 
@@ -989,6 +1126,9 @@ function makeFollowup(concept) {
     "RL & Post-training": "How would you detect that optimizing this objective is making the true behavior worse?",
     "Agents & Evals": "How could an agent game this measurement, and how would you harden it?",
     "Classical ML": "Which distributional assumption is hidden in this explanation?",
+    "Foundations": "Which mathematical condition would make this intuition fail?",
+    "Generative Models": "What is the training target, and what changes at sampling time?",
+    "ML Engineering": "What invariant or measurement would expose the bug fastest?",
     "Scaling Systems": "Where are the bytes moved, and can communication overlap computation?"
   };
   return prompts[concept.topic];
@@ -998,6 +1138,10 @@ function renderSuggestions() {
   const questions = [
     "Why can RL beat SFT?",
     "GRPO vs PPO",
+    "Forward vs reverse KL",
+    "Debug NaNs in training",
+    "Why FlashAttention works",
+    "Diffusion vs flow matching",
     "How does RoPE work?",
     "Why do MoEs collapse?",
     "How can code evals be gamed?",
