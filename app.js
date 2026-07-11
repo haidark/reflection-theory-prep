@@ -315,11 +315,21 @@ const state = {
   review: new Set(readStore("rtp_review", [])),
   mock: null,
   askContext: null,
+  askHistory: readStore("rtp_ask_history", []),
+  llm: {
+    apiKey: readStore("rtp_openai_key", ""),
+    model: readStore("rtp_openai_model", "gpt-5.6-luna"),
+    busy: false
+  },
   timer: { remaining: 120, id: null }
 };
 
 const $ = id => document.getElementById(id);
 const views = { study: $("studyView"), mock: $("mockView"), ask: $("askView"), library: $("libraryView") };
+const LLM_SYSTEM_PROMPT = `You are an expert interviewer helping Haidar Khan prepare for a Reflection AI theory interview.
+The interview is discussion-based and should probe intuition, technical correctness, and failure modes across Transformers, classical ML, reinforcement learning, post-training, agents, evals, and scaling systems.
+Be direct, rigorous, and interviewer-like. Prefer mechanisms over buzzwords. Push on hidden assumptions, edge cases, reward hacking, distribution shift, efficiency, and correctness.
+Do not flatter. Keep answers compact enough to use on a phone.`;
 
 function readStore(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
@@ -330,6 +340,97 @@ function saveProgress() {
   localStorage.setItem("rtp_seen", JSON.stringify([...state.seen]));
   localStorage.setItem("rtp_solid", JSON.stringify([...state.solid]));
   localStorage.setItem("rtp_review", JSON.stringify([...state.review]));
+}
+
+function saveLlmSettings() {
+  localStorage.setItem("rtp_openai_key", JSON.stringify(state.llm.apiKey));
+  localStorage.setItem("rtp_openai_model", JSON.stringify(state.llm.model));
+  renderConnection();
+}
+
+function llmReady() {
+  return Boolean(state.llm.apiKey && navigator.onLine);
+}
+
+function curriculumContext(query = "") {
+  const ranked = concepts.map((concept, index) => ({ concept, index, score: scoreConcept(query || concept.q, concept) }))
+    .sort((a, b) => b.score - a.score);
+  const top = ranked.filter(item => item.score > 0).slice(0, 6);
+  const source = top.length ? top : concepts.filter(item => item.priority === 3).slice(0, 8).map(concept => ({ concept }));
+  return source.map(({ concept }) => `- ${concept.topic} / ${concept.level}: ${concept.q}\n  Expected anchor: ${concept.a}`).join("\n");
+}
+
+function mockHistoryContext() {
+  if (!state.mock?.history?.length) return "No candidate answers yet.";
+  return state.mock.history.slice(-6).map((item, index) =>
+    `${index + 1}. Q: ${item.prompt}\nA: ${item.answer}\nCoach: ${item.result?.summary || item.result?.feedback || feedbackText(item.result)}`
+  ).join("\n\n");
+}
+
+async function callLlm(messages, options = {}) {
+  if (!state.llm.apiKey) throw new Error("Add an API key to turn on LLM mode.");
+  if (!navigator.onLine) throw new Error("You are offline. Using the local fallback.");
+  state.llm.busy = true;
+  renderConnection();
+  try {
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${state.llm.apiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: state.llm.model || "gpt-5.6-luna",
+        input: messages,
+        max_output_tokens: options.maxOutputTokens || 900
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = data.error?.message || `OpenAI request failed with ${response.status}.`;
+      throw new Error(message);
+    }
+    const text = extractResponseText(data);
+    if (!text) throw new Error("The model returned an empty response.");
+    return text.trim();
+  } finally {
+    state.llm.busy = false;
+    renderConnection();
+  }
+}
+
+function extractResponseText(data) {
+  if (data.output_text) return data.output_text;
+  const chunks = [];
+  for (const item of data.output || []) {
+    for (const part of item.content || []) {
+      if (part.type === "output_text" && part.text) chunks.push(part.text);
+      if (part.text && typeof part.text === "string") chunks.push(part.text);
+    }
+  }
+  return chunks.join("\n");
+}
+
+function parseJsonObject(text) {
+  const cleaned = text.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "").trim();
+  try { return JSON.parse(cleaned); } catch {}
+  const match = cleaned.match(/\{[\s\S]*\}/);
+  if (!match) throw new Error("The model response was not valid JSON.");
+  return JSON.parse(match[0]);
+}
+
+function setBusy(button, busyText) {
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = busyText;
+  return () => {
+    button.disabled = false;
+    button.textContent = original;
+  };
+}
+
+function showCoachError(error, fallbackText) {
+  return `${fallbackText}\n\nLLM note: ${error.message}`;
 }
 
 function setView(name) {
@@ -378,6 +479,8 @@ function renderStudy() {
   $("cardAnswer").textContent = card.a;
   $("cardAnswer").classList.toggle("hidden", !state.revealed);
   $("revealButton").textContent = state.revealed ? "Hide answer" : "Show answer";
+  $("drillButton").disabled = !llmReady();
+  $("drillButton").textContent = llmReady() ? "Ask LLM to drill this card" : "Add API key for LLM drill";
   $("reviewButton").textContent = state.review.has(index) ? "In review" : "Review";
   $("solidButton").textContent = state.solid.has(index) ? "Solid" : "Mark solid";
   $("progressBar").style.width = `${((state.position + 1) / order.length) * 100}%`;
@@ -409,6 +512,46 @@ function rateCard(kind) {
   renderStudy();
 }
 
+async function drillCurrentCard() {
+  const order = ensureDeck();
+  if (!order.length || !llmReady()) return;
+  const index = order[state.position];
+  const card = concepts[index];
+  const restore = setBusy($("drillButton"), "Drilling...");
+  try {
+    const text = await callLlm([
+      { role: "system", content: LLM_SYSTEM_PROMPT },
+      {
+        role: "user",
+        content: `Turn this study card into a short oral drill.
+
+Card:
+${card.q}
+
+Baseline answer:
+${card.a}
+
+Return JSON only:
+{
+  "answer": "a sharper interview-ready answer",
+  "trap": "one common misconception or trap",
+  "followup": "one pushback question the interviewer might ask"
+}`
+      }
+    ], { maxOutputTokens: 700 });
+    const drill = parseJsonObject(text);
+    $("cardAnswer").textContent = `Interview answer:\n${drill.answer}\n\nTrap:\n${drill.trap}\n\nPushback:\n${drill.followup}`;
+    $("cardAnswer").classList.remove("hidden");
+    state.revealed = true;
+    $("revealButton").textContent = "Hide answer";
+  } catch (error) {
+    $("cardAnswer").textContent = `${card.a}\n\nLLM note: ${error.message}`;
+    $("cardAnswer").classList.remove("hidden");
+  } finally {
+    restore();
+  }
+}
+
 function shuffleStudy() {
   for (let i = state.order.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -418,12 +561,21 @@ function shuffleStudy() {
   renderStudy();
 }
 
-function startMock() {
+async function startMock() {
   const seeds = [...mockSeeds].sort(() => Math.random() - 0.5);
   state.mock = { seeds, round: 0, depth: 0, history: [], current: seeds[0], complete: false };
   $("conversation").innerHTML = "";
   $("mockControls").classList.add("hidden");
   $("answerForm").classList.remove("hidden");
+  $("continueMockButton").classList.remove("hidden");
+  if (llmReady()) {
+    addMessage("system", "LLM coach", "Generating a Reflection-style theory question...");
+    state.mock.current = await generateMockQuestion().catch(error => {
+      addMessage("feedback", "LLM fallback", showCoachError(error, "Using a local seeded question instead."));
+      return seeds[0];
+    });
+    $("conversation").innerHTML = "";
+  }
   addMessage("interviewer", "Interviewer", state.mock.current.prompt);
   updateMockHeader();
   resetTimer();
@@ -460,26 +612,75 @@ function feedbackText(result) {
   return `${strong}\n${gap}\n${delivery}`;
 }
 
-function submitMockAnswer(answer) {
+async function generateMockQuestion() {
+  const text = await callLlm([
+    { role: "system", content: LLM_SYSTEM_PROMPT },
+    {
+      role: "user",
+      content: `Create one interview question for round ${state.mock.round + 1} of 6.
+The candidate is interviewing at Reflection AI. Focus on Transformers, classical ML, RL/post-training, agents/evals, or scaling systems.
+Avoid repeating prior questions.
+
+Recent interview history:
+${mockHistoryContext()}
+
+Relevant prep curriculum:
+${curriculumContext(mockHistoryContext())}
+
+Return JSON only:
+{
+  "topic": "short topic",
+  "prompt": "one rigorous interview question",
+  "must": [{"label": "concept anchor", "words": ["keyword", "keyword"]}],
+  "pushbacks": ["follow-up 1", "follow-up 2", "follow-up 3"]
+}`
+    }
+  ], { maxOutputTokens: 650 });
+  const parsed = parseJsonObject(text);
+  return {
+    topic: parsed.topic || "Theory",
+    prompt: parsed.prompt,
+    must: Array.isArray(parsed.must) && parsed.must.length
+      ? parsed.must.map(item => ({
+        label: String(item.label || "concept anchor"),
+        words: Array.isArray(item.words) ? item.words.map(String) : [String(item.label || "concept")]
+      }))
+      : mockSeeds[0].must,
+    pushbacks: Array.isArray(parsed.pushbacks) && parsed.pushbacks.length ? parsed.pushbacks : mockSeeds[0].pushbacks
+  };
+}
+
+async function submitMockAnswer(answer) {
   if (!answer.trim()) return;
   stopTimer();
   const seed = state.mock.current;
-  const result = evaluateAnswer(answer, seed);
   addMessage("candidate", "You", answer.trim());
+  $("submitAnswerButton").disabled = true;
+  $("submitAnswerButton").textContent = "Scoring...";
+  const result = llmReady()
+    ? await evaluateAnswerWithLlm(answer, seed).catch(error => {
+      const local = evaluateAnswer(answer, seed);
+      local.feedback = showCoachError(error, feedbackText(local));
+      local.followup = chooseLocalPushback(seed, local);
+      return local;
+    })
+    : evaluateAnswer(answer, seed);
+  $("submitAnswerButton").disabled = false;
+  $("submitAnswerButton").textContent = "Submit answer";
+  const coveredCount = result.coveredCount ?? result.covered?.length ?? 0;
+  const totalCount = result.totalCount ?? seed.must.length;
   const stats = `<div class="feedback-grid">
-    <div class="feedback-stat"><strong>${result.score}</strong><span>coverage</span></div>
-    <div class="feedback-stat"><strong>${result.covered.length}/${seed.must.length}</strong><span>core ideas</span></div>
-    <div class="feedback-stat"><strong>${result.wordCount}</strong><span>words</span></div>
+    <div class="feedback-stat"><strong>${result.score ?? 0}</strong><span>score</span></div>
+    <div class="feedback-stat"><strong>${coveredCount}/${totalCount}</strong><span>anchors</span></div>
+    <div class="feedback-stat"><strong>${result.wordCount ?? answer.trim().split(/\s+/).length}</strong><span>words</span></div>
   </div>`;
-  addMessage("feedback", "Coach note", feedbackText(result), stats);
+  addMessage("feedback", "Coach note", result.feedback || feedbackText(result), stats);
   state.mock.history.push({ prompt: seed.prompt, answer, result });
   $("answerInput").value = "";
 
   if (state.mock.depth === 0) {
     state.mock.depth = 1;
-    const missingIndex = result.missing.length ? seed.must.indexOf(result.missing[0]) : Math.floor(Math.random() * seed.pushbacks.length);
-    const pushback = seed.pushbacks[Math.max(0, missingIndex) % seed.pushbacks.length];
-    addMessage("interviewer", "Interviewer · pushback", pushback);
+    addMessage("interviewer", "Interviewer · pushback", result.followup || chooseLocalPushback(seed, result));
     resetTimer(90);
     return;
   }
@@ -496,8 +697,67 @@ function submitMockAnswer(answer) {
   updateMockHeader();
 }
 
-function continueMock() {
-  state.mock.current = state.mock.seeds[state.mock.round];
+async function evaluateAnswerWithLlm(answer, seed) {
+  const text = await callLlm([
+    { role: "system", content: LLM_SYSTEM_PROMPT },
+    {
+      role: "user",
+      content: `Score this candidate answer as an interviewer.
+
+Question:
+${seed.prompt}
+
+Candidate answer:
+${answer}
+
+Expected anchors:
+${(seed.must || []).map(item => `- ${item.label}: ${(item.words || []).join(", ")}`).join("\n")}
+
+Recent history:
+${mockHistoryContext()}
+
+Return JSON only:
+{
+  "score": 0-100,
+  "coveredCount": number,
+  "totalCount": number,
+  "wordCount": number,
+  "feedback": "3 compact lines: what was right, what was missing, how to sharpen it",
+  "summary": "one sentence summary for memory",
+  "followup": "a rigorous follow-up question that probes the weakest part"
+}`
+    }
+  ], { maxOutputTokens: 700 });
+  const parsed = parseJsonObject(text);
+  return {
+    score: Math.max(0, Math.min(100, Number(parsed.score) || 0)),
+    coveredCount: Number(parsed.coveredCount) || 0,
+    totalCount: Number(parsed.totalCount) || seed.must.length,
+    wordCount: Number(parsed.wordCount) || answer.trim().split(/\s+/).filter(Boolean).length,
+    feedback: parsed.feedback || "Good start. Tighten the mechanism, name the tradeoff, and add a failure mode.",
+    summary: parsed.summary || parsed.feedback || "",
+    followup: parsed.followup || chooseLocalPushback(seed, evaluateAnswer(answer, seed))
+  };
+}
+
+function chooseLocalPushback(seed, result) {
+  const missingIndex = result.missing?.length ? seed.must.indexOf(result.missing[0]) : Math.floor(Math.random() * seed.pushbacks.length);
+  return seed.pushbacks[Math.max(0, missingIndex) % seed.pushbacks.length];
+}
+
+async function continueMock() {
+  if (llmReady()) {
+    $("continueMockButton").disabled = true;
+    $("continueMockButton").textContent = "Generating...";
+    state.mock.current = await generateMockQuestion().catch(error => {
+      addMessage("feedback", "LLM fallback", showCoachError(error, "Using a local seeded question instead."));
+      return state.mock.seeds[state.mock.round];
+    });
+    $("continueMockButton").disabled = false;
+    $("continueMockButton").textContent = "Next question";
+  } else {
+    state.mock.current = state.mock.seeds[state.mock.round];
+  }
   $("mockControls").classList.add("hidden");
   $("answerForm").classList.remove("hidden");
   addMessage("interviewer", "Interviewer", state.mock.current.prompt);
@@ -506,11 +766,14 @@ function continueMock() {
 }
 
 function finishMock() {
-  const scores = state.mock.history.map(item => item.result.score);
+  const scores = state.mock.history.map(item => item.result.score ?? 0);
   const average = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
-  const allMissing = state.mock.history.flatMap(item => item.result.missing.map(x => x.label));
+  const allMissing = state.mock.history.flatMap(item => item.result.missing?.map(x => x.label) || []);
   const gap = allMissing.sort((a, b) => allMissing.filter(x => x === b).length - allMissing.filter(x => x === a).length)[0];
-  addMessage("feedback", "Interview complete", `Average concept coverage: ${average}/100.\nMost useful next focus: ${gap || "answer compression and sharper tradeoffs"}.\n\nStrong interview answers make one claim, explain the mechanism, then volunteer a failure mode before the interviewer has to ask.`);
+  const summary = llmReady()
+    ? "Average model score"
+    : "Average concept coverage";
+  addMessage("feedback", "Interview complete", `${summary}: ${average}/100.\nMost useful next focus: ${gap || "answer compression and sharper tradeoffs"}.\n\nStrong interview answers make one claim, explain the mechanism, then volunteer a failure mode before the interviewer has to ask.`);
   $("answerForm").classList.add("hidden");
   $("mockControls").classList.remove("hidden");
   $("continueMockButton").classList.add("hidden");
@@ -597,7 +860,55 @@ function scoreConcept(query, concept) {
   }, 0);
 }
 
-function answerQuestion(query) {
+async function answerQuestion(query) {
+  if (!query.trim()) return;
+  if (llmReady()) {
+    $("askResponse").classList.remove("hidden");
+    $("askResponse").innerHTML = "<h3>Thinking...</h3>Building a concise interview-grade answer and follow-up.";
+    try {
+      const response = await answerQuestionWithLlm(query);
+      state.askHistory.push({ q: query, a: response.answer });
+      state.askHistory = state.askHistory.slice(-8);
+      localStorage.setItem("rtp_ask_history", JSON.stringify(state.askHistory));
+      $("askResponse").innerHTML = `<h3>${escapeHtml(response.title || query)}</h3>${escapeHtml(response.answer)}\n\nPush yourself: ${escapeHtml(response.followup || "What hidden assumption would an interviewer challenge?")}`;
+      return;
+    } catch (error) {
+      $("askResponse").innerHTML = "";
+      answerQuestionOffline(query, error);
+      return;
+    }
+  }
+  answerQuestionOffline(query);
+}
+
+async function answerQuestionWithLlm(query) {
+  const text = await callLlm([
+    { role: "system", content: LLM_SYSTEM_PROMPT },
+    {
+      role: "user",
+      content: `Answer this prep question for Haidar, then ask one sharp follow-up.
+
+Question:
+${query}
+
+Recent Ask history:
+${state.askHistory.slice(-5).map(item => `Q: ${item.q}\nA: ${item.a}`).join("\n\n") || "None"}
+
+Relevant curriculum:
+${curriculumContext(query)}
+
+Return JSON only:
+{
+  "title": "short title",
+  "answer": "compact phone-readable answer with mechanisms, equations if useful, and failure modes",
+  "followup": "one interviewer-style follow-up question"
+}`
+    }
+  ], { maxOutputTokens: 900 });
+  return parseJsonObject(text);
+}
+
+function answerQuestionOffline(query, error = null) {
   const ranked = concepts.map((concept, index) => ({ concept, index, score: scoreConcept(query, concept) }))
     .sort((a, b) => b.score - a.score);
   let matches = ranked.filter(item => item.score > 0).slice(0, 2);
@@ -610,13 +921,13 @@ function answerQuestion(query) {
   }
   $("askResponse").classList.remove("hidden");
   if (!matches.length) {
-    $("askResponse").innerHTML = "<h3>I don't have a close match yet.</h3>Try asking about Transformers, post-training, RL, agents, evals, classical ML, MoE, or distributed training.";
+    $("askResponse").innerHTML = `<h3>I don't have a close match yet.</h3>Try asking about Transformers, post-training, RL, agents, evals, classical ML, MoE, or distributed training.${error ? `\n\nLLM note: ${escapeHtml(error.message)}` : ""}`;
     return;
   }
   const primary = matches[0].concept;
   const related = matches[1]?.concept;
   state.askContext = primary;
-  $("askResponse").innerHTML = `<h3>${escapeHtml(primary.q)}</h3>${escapeHtml(primary.a)}${related ? `\n\nRelated angle: ${escapeHtml(related.q)}\n${escapeHtml(related.a)}` : ""}\n\nPush yourself: ${escapeHtml(makeFollowup(primary))}`;
+  $("askResponse").innerHTML = `<h3>${escapeHtml(primary.q)}</h3>${escapeHtml(primary.a)}${related ? `\n\nRelated angle: ${escapeHtml(related.q)}\n${escapeHtml(related.a)}` : ""}\n\nPush yourself: ${escapeHtml(makeFollowup(primary))}${error ? `\n\nLLM note: ${escapeHtml(error.message)}` : ""}`;
 }
 
 function makeFollowup(concept) {
@@ -675,14 +986,30 @@ function renderLibrary() {
 }
 
 function renderConnection() {
-  $("connectionStatus").textContent = navigator.onLine ? "Ready offline" : "Offline mode";
-  $("connectionStatus").classList.toggle("offline", !navigator.onLine);
+  const hasKey = Boolean(state.llm.apiKey);
+  $("connectionStatus").textContent = state.llm.busy
+    ? "LLM thinking"
+    : hasKey && navigator.onLine
+      ? "LLM ready"
+      : navigator.onLine
+        ? "Offline fallback"
+        : "Offline mode";
+  $("connectionStatus").classList.toggle("offline", !navigator.onLine || !hasKey);
+  $("llmSettingsButton").textContent = hasKey ? "LLM on" : "LLM off";
+  $("llmSettingsButton").classList.toggle("ready", hasKey);
+  $("apiKeyInput").value = state.llm.apiKey;
+  $("modelInput").value = state.llm.model;
+  if ($("drillButton")) {
+    $("drillButton").disabled = !llmReady();
+    $("drillButton").textContent = llmReady() ? "Ask LLM to drill this card" : "Add API key for LLM drill";
+  }
 }
 
 document.querySelectorAll(".nav-button").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
 $("deckSelect").addEventListener("change", event => { state.deck = event.target.value; state.position = 0; state.revealed = false; renderStudy(); });
 $("shuffleButton").addEventListener("click", shuffleStudy);
 $("revealButton").addEventListener("click", () => { state.revealed = !state.revealed; renderStudy(); });
+$("drillButton").addEventListener("click", drillCurrentCard);
 $("reviewButton").addEventListener("click", () => rateCard("review"));
 $("solidButton").addEventListener("click", () => rateCard("solid"));
 $("previousButton").addEventListener("click", () => moveStudy(-1));
@@ -694,6 +1021,21 @@ $("continueMockButton").addEventListener("click", continueMock);
 $("newMockButton").addEventListener("click", () => { $("continueMockButton").classList.remove("hidden"); startMock(); });
 $("askForm").addEventListener("submit", event => { event.preventDefault(); answerQuestion($("askInput").value); });
 $("librarySearch").addEventListener("input", renderLibrary);
+$("llmSettingsButton").addEventListener("click", () => $("llmSettings").classList.toggle("hidden"));
+$("saveKeyButton").addEventListener("click", () => {
+  state.llm.apiKey = $("apiKeyInput").value.trim();
+  state.llm.model = $("modelInput").value.trim() || "gpt-5.6-luna";
+  saveLlmSettings();
+  $("llmSettingsNote").textContent = state.llm.apiKey ? "LLM mode is on for Mock, Ask, and Study drills." : "Offline fallback is active until you add an API key.";
+  renderStudy();
+});
+$("clearKeyButton").addEventListener("click", () => {
+  state.llm.apiKey = "";
+  $("apiKeyInput").value = "";
+  saveLlmSettings();
+  $("llmSettingsNote").textContent = "API key cleared. Offline fallback is active.";
+  renderStudy();
+});
 window.addEventListener("online", renderConnection);
 window.addEventListener("offline", renderConnection);
 

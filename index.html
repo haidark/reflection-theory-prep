@@ -25,9 +25,27 @@
       </div>
       <div class="status-row">
         <span id="connectionStatus" class="connection">Ready offline</span>
+        <button id="llmSettingsButton" class="inline-button" type="button">LLM off</button>
         <span id="streakStatus">0 solid concepts</span>
       </div>
     </header>
+
+    <section id="llmSettings" class="llm-settings hidden" aria-label="LLM settings">
+      <div>
+        <p class="section-label">LLM MODE</p>
+        <h2>Power the coach with your API key</h2>
+        <p>Your key is stored only in this browser. Leave it blank to use the offline fallback.</p>
+      </div>
+      <label for="apiKeyInput">OpenAI API key</label>
+      <input id="apiKeyInput" type="password" autocomplete="off" placeholder="sk-...">
+      <label for="modelInput">Model</label>
+      <input id="modelInput" type="text" autocomplete="off" placeholder="gpt-5.6-luna">
+      <div class="composer-actions">
+        <button id="clearKeyButton" class="quiet-button" type="button">Clear</button>
+        <button id="saveKeyButton" class="primary-button" type="button">Save</button>
+      </div>
+      <p id="llmSettingsNote" class="tiny-note">Mock interviews, Ask, and Study drills will use the model when online.</p>
+    </section>
 
     <section id="studyView" class="view active" aria-label="Study cards">
       <div class="study-toolbar">
@@ -58,6 +76,7 @@
         <div id="cardAnswer" class="answer-panel hidden"></div>
         <div class="card-actions">
           <button id="revealButton" class="primary-button wide" type="button">Show answer</button>
+          <button id="drillButton" class="quiet-button wide" type="button">Ask LLM to drill this card</button>
           <button id="reviewButton" class="rating-button review" type="button">Review</button>
           <button id="solidButton" class="rating-button" type="button">Solid</button>
         </div>
@@ -100,7 +119,7 @@
 
     <section id="askView" class="view" aria-label="Ask the prep coach">
       <div class="ask-intro">
-        <p class="section-label">OFFLINE PREP COACH</p>
+        <p class="section-label">LLM PREP COACH</p>
         <h2>Ask a theory question</h2>
         <p>Try “why does GRPO work?”, “explain RoPE”, or “how can code-agent evals be gamed?”</p>
       </div>

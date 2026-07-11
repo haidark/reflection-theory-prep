@@ -1,10 +1,10 @@
 # Reflection Theory Prep
 
-An installable, offline-first mobile study app for theory interviews covering:
+An installable, mobile study app for theory interviews covering:
 
 - Transformers and scaling
 - Reinforcement learning and post-training
 - Agent and coding-model evaluation
 - Classical machine learning
 
-Progress is stored locally in the browser. The app has no backend and collects no data.
+LLM mode is powered by a user-provided OpenAI API key stored only in the browser. If no key is configured, the app falls back to the local curriculum and deterministic mock-interview checks. Progress, review marks, and the optional key are stored locally in the browser; the app has no backend.

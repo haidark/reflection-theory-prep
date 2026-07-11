@@ -61,6 +61,7 @@ h2 { margin: 0; font-size: 1.25rem; line-height: 1.25; }
   color: var(--muted);
   font-size: 0.76rem;
 }
+.status-row { align-items: center; }
 
 .connection { display: inline-flex; align-items: center; gap: 6px; }
 .connection::before {
@@ -95,8 +96,38 @@ select, input, textarea, .quiet-button {
 select, input, textarea { width: 100%; padding: 10px 12px; }
 textarea { resize: vertical; min-height: 132px; }
 .quiet-button { padding: 0 14px; font-weight: 750; }
+.inline-button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 850;
+}
+.inline-button.ready { border-color: var(--accent); color: var(--accent-dark); background: var(--accent-soft); }
 .install-button { display: none; min-height: 36px; }
 .install-button.visible { display: block; }
+
+.llm-settings {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.llm-settings h2 { font-size: 1rem; }
+.llm-settings p { margin: 4px 0 0; color: var(--muted); font-size: 0.8rem; }
+.llm-settings label {
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 850;
+}
+.tiny-note { color: var(--muted); font-size: 0.72rem !important; }
 
 .progress-track {
   height: 5px;
@@ -196,6 +227,7 @@ textarea { resize: vertical; min-height: 132px; }
 .message.interviewer { align-self: flex-start; border-left: 4px solid var(--accent); }
 .message.candidate { align-self: flex-end; background: #edf5f4; }
 .message.feedback { align-self: stretch; max-width: none; background: var(--gold-soft); border-color: #e9c98a; }
+.message.system { align-self: stretch; max-width: none; background: var(--blue-soft); border-color: #bcd1ef; }
 .message .speaker { margin-bottom: 5px; color: var(--muted); font-size: 0.7rem; font-weight: 850; }
 .message p { margin: 0; white-space: pre-line; }
 .feedback-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
