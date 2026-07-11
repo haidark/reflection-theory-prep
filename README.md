@@ -7,4 +7,4 @@ An installable, mobile study app for theory interviews covering:
 - Agent and coding-model evaluation
 - Classical machine learning
 
-LLM mode is powered by a user-provided OpenAI API key stored only in the browser. If no key is configured, the app falls back to the local curriculum and deterministic mock-interview checks. Progress, review marks, and the optional key are stored locally in the browser; the app has no backend.
+LLM mode is powered by a user-provided OpenRouter or OpenAI API key stored only in the browser. If no key is configured, the app falls back to the local curriculum and deterministic mock-interview checks. Progress, review marks, and optional provider keys are stored locally in the browser; the app has no backend.

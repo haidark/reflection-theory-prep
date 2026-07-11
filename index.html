@@ -36,10 +36,15 @@
         <h2>Power the coach with your API key</h2>
         <p>Your key is stored only in this browser. Leave it blank to use the offline fallback.</p>
       </div>
-      <label for="apiKeyInput">OpenAI API key</label>
-      <input id="apiKeyInput" type="password" autocomplete="off" placeholder="sk-...">
+      <label for="providerSelect">Provider</label>
+      <select id="providerSelect" aria-label="LLM provider">
+        <option value="openrouter">OpenRouter</option>
+        <option value="openai">OpenAI</option>
+      </select>
+      <label for="apiKeyInput">API key</label>
+      <input id="apiKeyInput" type="password" autocomplete="off" placeholder="sk-or-...">
       <label for="modelInput">Model</label>
-      <input id="modelInput" type="text" autocomplete="off" placeholder="gpt-5.6-luna">
+      <input id="modelInput" type="text" autocomplete="off" placeholder="~openai/gpt-latest">
       <div class="composer-actions">
         <button id="clearKeyButton" class="quiet-button" type="button">Clear</button>
         <button id="saveKeyButton" class="primary-button" type="button">Save</button>

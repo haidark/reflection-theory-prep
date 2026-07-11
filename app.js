@@ -317,8 +317,15 @@ const state = {
   askContext: null,
   askHistory: readStore("rtp_ask_history", []),
   llm: {
-    apiKey: readStore("rtp_openai_key", ""),
-    model: readStore("rtp_openai_model", "gpt-5.6-luna"),
+    provider: readStore("rtp_llm_provider", "openrouter"),
+    keys: {
+      openai: readStore("rtp_openai_key", ""),
+      openrouter: readStore("rtp_openrouter_key", "")
+    },
+    models: {
+      openai: readStore("rtp_openai_model", "gpt-5.6-luna"),
+      openrouter: readStore("rtp_openrouter_model", "~openai/gpt-latest")
+    },
     busy: false
   },
   timer: { remaining: 120, id: null }
@@ -343,13 +350,32 @@ function saveProgress() {
 }
 
 function saveLlmSettings() {
-  localStorage.setItem("rtp_openai_key", JSON.stringify(state.llm.apiKey));
-  localStorage.setItem("rtp_openai_model", JSON.stringify(state.llm.model));
+  localStorage.setItem("rtp_llm_provider", JSON.stringify(state.llm.provider));
+  localStorage.setItem("rtp_openai_key", JSON.stringify(state.llm.keys.openai));
+  localStorage.setItem("rtp_openrouter_key", JSON.stringify(state.llm.keys.openrouter));
+  localStorage.setItem("rtp_openai_model", JSON.stringify(state.llm.models.openai));
+  localStorage.setItem("rtp_openrouter_model", JSON.stringify(state.llm.models.openrouter));
   renderConnection();
 }
 
 function llmReady() {
-  return Boolean(state.llm.apiKey && navigator.onLine);
+  return Boolean(currentApiKey() && navigator.onLine);
+}
+
+function currentApiKey() {
+  return state.llm.keys[state.llm.provider] || "";
+}
+
+function currentModel() {
+  return state.llm.models[state.llm.provider] || defaultModelForProvider(state.llm.provider);
+}
+
+function defaultModelForProvider(provider) {
+  return provider === "openrouter" ? "~openai/gpt-latest" : "gpt-5.6-luna";
+}
+
+function providerLabel(provider = state.llm.provider) {
+  return provider === "openrouter" ? "OpenRouter" : "OpenAI";
 }
 
 function curriculumContext(query = "") {
@@ -368,26 +394,19 @@ function mockHistoryContext() {
 }
 
 async function callLlm(messages, options = {}) {
-  if (!state.llm.apiKey) throw new Error("Add an API key to turn on LLM mode.");
+  if (!currentApiKey()) throw new Error(`Add a ${providerLabel()} API key to turn on LLM mode.`);
   if (!navigator.onLine) throw new Error("You are offline. Using the local fallback.");
   state.llm.busy = true;
   renderConnection();
   try {
-    const response = await fetch("https://api.openai.com/v1/responses", {
+    const response = await fetch(llmEndpoint(), {
       method: "POST",
-      headers: {
-        "Authorization": `Bearer ${state.llm.apiKey}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model: state.llm.model || "gpt-5.6-luna",
-        input: messages,
-        max_output_tokens: options.maxOutputTokens || 900
-      })
+      headers: llmHeaders(),
+      body: JSON.stringify(llmRequestBody(messages, options))
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const message = data.error?.message || `OpenAI request failed with ${response.status}.`;
+      const message = data.error?.message || `${providerLabel()} request failed with ${response.status}.`;
       throw new Error(message);
     }
     const text = extractResponseText(data);
@@ -399,7 +418,41 @@ async function callLlm(messages, options = {}) {
   }
 }
 
+function llmEndpoint() {
+  return state.llm.provider === "openrouter"
+    ? "https://openrouter.ai/api/v1/chat/completions"
+    : "https://api.openai.com/v1/responses";
+}
+
+function llmHeaders() {
+  const headers = {
+    "Authorization": `Bearer ${currentApiKey()}`,
+    "Content-Type": "application/json"
+  };
+  if (state.llm.provider === "openrouter") {
+    headers["HTTP-Referer"] = location.origin + location.pathname;
+    headers["X-OpenRouter-Title"] = "Reflection Theory Prep";
+  }
+  return headers;
+}
+
+function llmRequestBody(messages, options) {
+  if (state.llm.provider === "openrouter") {
+    return {
+      model: currentModel(),
+      messages,
+      max_tokens: options.maxOutputTokens || 900
+    };
+  }
+  return {
+    model: currentModel(),
+    input: messages,
+    max_output_tokens: options.maxOutputTokens || 900
+  };
+}
+
 function extractResponseText(data) {
+  if (data.choices?.[0]?.message?.content) return data.choices[0].message.content;
   if (data.output_text) return data.output_text;
   const chunks = [];
   for (const item of data.output || []) {
@@ -986,19 +1039,22 @@ function renderLibrary() {
 }
 
 function renderConnection() {
-  const hasKey = Boolean(state.llm.apiKey);
+  const hasKey = Boolean(currentApiKey());
   $("connectionStatus").textContent = state.llm.busy
     ? "LLM thinking"
     : hasKey && navigator.onLine
-      ? "LLM ready"
+      ? `${providerLabel()} ready`
       : navigator.onLine
         ? "Offline fallback"
         : "Offline mode";
   $("connectionStatus").classList.toggle("offline", !navigator.onLine || !hasKey);
   $("llmSettingsButton").textContent = hasKey ? "LLM on" : "LLM off";
   $("llmSettingsButton").classList.toggle("ready", hasKey);
-  $("apiKeyInput").value = state.llm.apiKey;
-  $("modelInput").value = state.llm.model;
+  $("providerSelect").value = state.llm.provider;
+  $("apiKeyInput").value = currentApiKey();
+  $("apiKeyInput").placeholder = state.llm.provider === "openrouter" ? "sk-or-..." : "sk-...";
+  $("modelInput").value = currentModel();
+  $("modelInput").placeholder = defaultModelForProvider(state.llm.provider);
   if ($("drillButton")) {
     $("drillButton").disabled = !llmReady();
     $("drillButton").textContent = llmReady() ? "Ask LLM to drill this card" : "Add API key for LLM drill";
@@ -1022,18 +1078,24 @@ $("newMockButton").addEventListener("click", () => { $("continueMockButton").cla
 $("askForm").addEventListener("submit", event => { event.preventDefault(); answerQuestion($("askInput").value); });
 $("librarySearch").addEventListener("input", renderLibrary);
 $("llmSettingsButton").addEventListener("click", () => $("llmSettings").classList.toggle("hidden"));
-$("saveKeyButton").addEventListener("click", () => {
-  state.llm.apiKey = $("apiKeyInput").value.trim();
-  state.llm.model = $("modelInput").value.trim() || "gpt-5.6-luna";
+$("providerSelect").addEventListener("change", event => {
+  state.llm.provider = event.target.value;
   saveLlmSettings();
-  $("llmSettingsNote").textContent = state.llm.apiKey ? "LLM mode is on for Mock, Ask, and Study drills." : "Offline fallback is active until you add an API key.";
+  renderStudy();
+});
+$("saveKeyButton").addEventListener("click", () => {
+  state.llm.provider = $("providerSelect").value;
+  state.llm.keys[state.llm.provider] = $("apiKeyInput").value.trim();
+  state.llm.models[state.llm.provider] = $("modelInput").value.trim() || defaultModelForProvider(state.llm.provider);
+  saveLlmSettings();
+  $("llmSettingsNote").textContent = currentApiKey() ? `${providerLabel()} mode is on for Mock, Ask, and Study drills.` : `Offline fallback is active until you add a ${providerLabel()} key.`;
   renderStudy();
 });
 $("clearKeyButton").addEventListener("click", () => {
-  state.llm.apiKey = "";
+  state.llm.keys[state.llm.provider] = "";
   $("apiKeyInput").value = "";
   saveLlmSettings();
-  $("llmSettingsNote").textContent = "API key cleared. Offline fallback is active.";
+  $("llmSettingsNote").textContent = `${providerLabel()} key cleared. Offline fallback is active.`;
   renderStudy();
 });
 window.addEventListener("online", renderConnection);
