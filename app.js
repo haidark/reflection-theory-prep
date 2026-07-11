@@ -399,11 +399,16 @@ async function callLlm(messages, options = {}) {
   state.llm.busy = true;
   renderConnection();
   try {
-    const response = await fetch(llmEndpoint(), {
-      method: "POST",
-      headers: llmHeaders(),
-      body: JSON.stringify(llmRequestBody(messages, options))
-    });
+    let response;
+    try {
+      response = await fetch(llmEndpoint(), {
+        method: "POST",
+        headers: llmHeaders(),
+        body: JSON.stringify(llmRequestBody(messages, options))
+      });
+    } catch (error) {
+      throw new Error(`${providerLabel()} network request failed. Check your connection, disable content blockers for this page, and verify the provider allows browser requests from this device.`);
+    }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       const message = data.error?.message || `${providerLabel()} request failed with ${response.status}.`;
@@ -425,15 +430,10 @@ function llmEndpoint() {
 }
 
 function llmHeaders() {
-  const headers = {
+  return {
     "Authorization": `Bearer ${currentApiKey()}`,
     "Content-Type": "application/json"
   };
-  if (state.llm.provider === "openrouter") {
-    headers["HTTP-Referer"] = location.origin + location.pathname;
-    headers["X-OpenRouter-Title"] = "Reflection Theory Prep";
-  }
-  return headers;
 }
 
 function llmRequestBody(messages, options) {
